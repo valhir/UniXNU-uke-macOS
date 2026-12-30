@@ -59,7 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: TongHuaQWQ/UniXNU
-          ref: macos
+          ref: daafee36c6f16d3d0734cf403170e074755ea6cb
           path: UniXNU
 
       - name: Init DarwinBoot submodule (DarwinBootPkg)
@@ -67,6 +67,12 @@ jobs:
         run: |
           set -euo pipefail
           git submodule update --init --depth 1 drivers/DarwinBoot
+          # XNU's 16 KiB bootstrap maps RAM with 32 MiB L2 blocks.
+          # Keep the physical load base and linked virtual base congruent.
+          darwinboot=drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.c
+          grep -Fxq '#define BLOCK_SIZE   SIZE_2MB' "$darwinboot"
+          sed -i 's/^#define BLOCK_SIZE   SIZE_2MB$/#define BLOCK_SIZE   SIZE_32MB/' "$darwinboot"
+          grep -Fxq '#define BLOCK_SIZE   SIZE_32MB' "$darwinboot"
           cp -R drivers/DarwinBoot/DarwinBootPkg package/DarwinBootPkg
           ls -la package/DarwinBootPkg/Driver/DarwinBoot.inf
 
