@@ -66,8 +66,25 @@ jobs:
           git -C UniXNU-sm7675-common fetch -q --depth 1 origin "$sha" || git -C UniXNU-sm7675-common fetch -q origin
           git -C UniXNU-sm7675-common checkout -q "$sha"
 
-      - name: Host tools
-        run: brew install openssl@3 ipsw
+      - name: Install the pinned ipsw release
+        run: |
+          set -euo pipefail
+          version=3.1.764
+          arch=$(uname -m)
+          case "$arch" in
+            arm64) digest=bbb696f54d2b365bf808faafc0a7d11cfcd1243791dcb54496904b1df25e823d ;;
+            x86_64) digest=8aee35509bc6798878433923006f846156e83046a12965e37946c3c333e55ec1 ;;
+            *) echo "Unsupported macOS runner architecture: $arch" >&2; exit 1 ;;
+          esac
+          bin="$RUNNER_TEMP/uke-seed-bin"
+          mkdir -p "$bin"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/blacktop/ipsw/releases/download/v${version}/ipsw_${version}_macOS_${arch}.tar.gz" \
+            -o "$bin/ipsw.tar.gz"
+          printf '%s  %s\n' "$digest" "$bin/ipsw.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$bin/ipsw.tar.gz" -C "$bin" ipsw
+          "$bin/ipsw" version
+          echo "$bin" >> "$GITHUB_PATH"
 
       - name: Fetch the macOS 27.3 OS member
         working-directory: UniXNU
