@@ -90,6 +90,7 @@ jobs:
         working-directory: UniXNU
         run: |
           set -euo pipefail
+          ./unixnu defconfig uke-macos_defconfig -D ../UniXNU-uke
           ./unixnu ipsw fetch OS -D ../UniXNU-uke | tee /tmp/os-member.txt
 
       - name: Build the ${{ inputs.data_gib || '96' }} GiB macOS Data seed
