@@ -8,6 +8,13 @@ name: build-uke-data-seed
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: "macOS host for APFS image creation"
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
       data_gib:
         description: "Logical APFS container size in GiB for the 125 GiB unixnu partition (96 recommended; reserve at least 20 GiB for root and logs)"
         required: false
@@ -22,7 +29,7 @@ permissions:
 
 jobs:
   data-seed:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
 
     steps:
