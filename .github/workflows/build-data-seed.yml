@@ -42,9 +42,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: TongHuaQWQ/UniXNU
-          ref: macos
+          ref: daafee36c6f16d3d0734cf403170e074755ea6cb
           path: UniXNU
-          submodules: recursive
+
+      - name: Fetch the DarwinBoot seed packer
+        working-directory: UniXNU
+        run: git submodule update --init --depth 1 drivers/DarwinBoot
 
       - name: Check out the SM7675 SoC layer (feeds.toml sibling source)
         run: |
