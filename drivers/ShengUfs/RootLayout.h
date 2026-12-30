@@ -70,8 +70,8 @@ static bool rootEntryUsed (const uint8_t *entry)
   return used != 0;
 }
 
-// Find the partition named "userdata" in LUN 0's primary GPT (4096-byte sectors), then read the
-// manifest at its first block. Read-only. Returns false only if the GPT itself is unusable.
+// Find the selected partition in LUN 0's primary GPT (4096-byte sectors), then read the
+// manifest at its first block. An unavailable explicit target never falls back to userdata.
 static bool findRootLayout (RootLayout *layout, const char **why)
 {
   gRootDiagnostic.stage = "GPT header";
@@ -119,7 +119,16 @@ static bool findRootLayout (RootLayout *layout, const char **why)
     *why = "GPT entries CRC";
     return false;
   }
-  static const char wanted[] = "userdata";
+  char partition[37] = {};
+  const char *wanted = "userdata";
+  if (PE_parse_boot_arg_str ("native-ufs-partition", partition, sizeof (partition))) {
+    if (strcmp (partition, "userdata") && strcmp (partition, "unixnu")) {
+      *why = "unsupported native-ufs-partition";
+      return false;
+    }
+    wanted = partition;
+  }
+  const size_t wantedBytes = strlen (wanted) + 1;
   bool found = false;
   for (uint32_t index = 0; index < count; index++) {
     const uint8_t *entry = gScratch + index * 128;
@@ -137,7 +146,7 @@ static bool findRootLayout (RootLayout *layout, const char **why)
       }
     }
     bool match = true;
-    for (unsigned c = 0; c < sizeof (wanted); c++) {
+    for (unsigned c = 0; c < wantedBytes; c++) {
       if (entry[56 + 2 * c] != static_cast<uint8_t> (wanted[c]) || entry[57 + 2 * c] != 0) {
         match = false;
         break;
@@ -145,7 +154,7 @@ static bool findRootLayout (RootLayout *layout, const char **why)
     }
     if (match) {
       if (found) {
-        *why = "duplicate userdata partition";
+        *why = "duplicate root partition";
         return false;
       }
       layout->userdataFirst = le64 (entry + 32);
@@ -154,7 +163,7 @@ static bool findRootLayout (RootLayout *layout, const char **why)
     }
   }
   if (!found || layout->userdataLast < layout->userdataFirst) {
-    *why = "no userdata partition";
+    *why = "configured root partition missing";
     return false;
   }
   gRootDiagnostic.first = layout->userdataFirst;
@@ -162,7 +171,7 @@ static bool findRootLayout (RootLayout *layout, const char **why)
   gRootDiagnostic.stage = "root manifest";
   // First block of the partition: manifest if the root image was flashed, ext4 otherwise.
   if (hostRead4k (0, layout->userdataFirst, 1, gScratch) != kIOReturnSuccess) {
-    *why = "userdata first block read";
+    *why = "root partition first block read";
     return false;
   }
   layout->magic0 = le32 (gScratch);

@@ -1,9 +1,7 @@
 name: build-uke-data-seed
 
-# Build the macOS 27.3 (26C5035r) APFS Data seed for Xiaomi Pad 7 (uke) sized to
-# 192 GiB so it fits cleanly inside uke's 225.02 GiB userdata partition alongside
-# the ~16.4 GiB macOS root image and 1 GiB log reserve (192 + 16.4 + 1 = 209.4 GiB
-# < 225.02 GiB; the upstream sheng 210 GiB seed overlapped uke's root image).
+# Build the macOS 27.3 APFS Data seed for the 125 GiB uke dual-boot partition.
+# The 96 GiB default leaves room for the root image and log reservation.
 # Uses CONFIG_XNU_OWNER_DATA_VOLUME_UUID so the resulting data.dbr drops straight
 # into existing kernels without a kernel rebuild.
 
@@ -11,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       data_gib:
-        description: "Logical APFS container size in GiB (recommended: 128GB->80, 256GB->192, 512GB->400; must leave >=20 GiB for macOS root + logs)"
+        description: "Logical APFS container size in GiB for the 125 GiB unixnu partition (96 recommended; reserve at least 20 GiB for root and logs)"
         required: false
-        default: "192"
+        default: "96"
       volume_uuid:
         description: "CONFIG_XNU_OWNER_DATA_VOLUME_UUID"
         required: false
@@ -67,7 +65,7 @@ jobs:
           set -euo pipefail
           ./unixnu ipsw fetch OS -D ../UniXNU-uke | tee /tmp/os-member.txt
 
-      - name: Build the ${{ inputs.data_gib || '192' }} GiB macOS Data seed
+      - name: Build the ${{ inputs.data_gib || '96' }} GiB macOS Data seed
         working-directory: UniXNU
         run: |
           set -euo pipefail
@@ -85,7 +83,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/UniXNU/UniXNU/main/scripts/seed-data-grow.py -o scripts/seed-data-grow.py
           mkdir -p build/macos-data-seed
           sudo python3 scripts/make-macos-data-seed.py "$OS" build/macos-data-seed/data.dbr \
-            --gib "${{ inputs.data_gib || '192' }}" \
+            --gib "${{ inputs.data_gib || '96' }}" \
             --volume-uuid "${{ inputs.volume_uuid || 'BB2462E2-040E-4F82-9C69-CACB7A872551' }}"
           ls -lh build/macos-data-seed/data.dbr
           shasum -a 256 build/macos-data-seed/data.dbr | tee build/macos-data-seed/data.dbr.sha256
@@ -93,7 +91,7 @@ jobs:
       - name: Upload the macOS Data seed
         uses: actions/upload-artifact@v4
         with:
-          name: uke-macos-data-seed-${{ inputs.data_gib || '192' }}g
+          name: uke-macos-data-seed-${{ inputs.data_gib || '96' }}g
           path: |
             UniXNU/build/macos-data-seed/data.dbr
             UniXNU/build/macos-data-seed/data.dbr.sha256
